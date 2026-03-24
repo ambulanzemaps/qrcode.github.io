@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Menu AR Reale</title>
+
+  <!-- Includiamo A-Frame e AR.js per aprire sùbito la fotocamera -->
+  <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;500&display=swap');
+
+    body {
+      font-family: 'Lato', sans-serif;
+      margin: 0;
+      overflow: hidden;
+      background-color: #000;
+    }
+
+    /* Overlay UI sopra la telecamera in tempo reale */
+    .ui-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    #instructions {
+      margin: 20px auto;
+      padding: 12px 24px;
+      background: rgba(12, 11, 9, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(201, 169, 110, 0.3);
+      border-radius: 30px;
+      color: #f0ead8;
+      font-size: 15px;
+      text-align: center;
+      pointer-events: auto;
+      font-family: 'Playfair Display', serif;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    }
+
+    .menu-bar {
+      pointer-events: auto;
+      background: rgba(12, 11, 9, 0.85);
+      backdrop-filter: blur(20px);
+      padding: 20px 0 30px 0;
+      border-top: 1px solid rgba(201, 169, 110, 0.2);
+    }
+
+    .chips-row {
+      display: flex;
+      gap: 15px;
+      overflow-x: auto;
+      padding: 0 20px;
+    }
+
+    .chips-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: 0 0 auto;
+      width: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: 0.3s;
+    }
+
+    .chip.active {
+      opacity: 1;
+      transform: translateY(-5px);
+    }
+
+    .chip-img {
+      width: 65px;
+      height: 65px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid transparent;
+      background: #2a2018;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .chip.active .chip-img {
+      border-color: #c9a96e;
+      box-shadow: 0 0 15px rgba(201, 169, 110, 0.4);
+    }
+
+    .chip-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 13px;
+      color: #f0ead8;
+    }
+
+    /* Preloader per evitare lo sfarfallio prima che la camera si avvii */
+    #preloader {
+      position: absolute;
+      inset: 0;
+      background: #0c0b09;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #c9a96e;
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      transition: opacity 0.5s;
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Schermata di caricamento -->
+  <div id="preloader">Avvio Fotocamera...</div>
+
+  <!-- UI Overlay interattiva -->
+  <div class="ui-layer">
+    <div id="instructions">
+      ✦ Inquadra il Marker sul tavolo ✦
+    </div>
+
+    <div class="menu-bar">
+      <div class="chips-row" id="chips"></div>
+    </div>
+  </div>
+
+  <!-- Scena A-Frame collegata al flusso video del telefono -->
+  <a-scene embedded
+    arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;"
+    renderer="logarithmicDepthBuffer: true; colorManagement: true;" vr-mode-ui="enabled: false">
+
+    <a-assets>
+      <!-- Inserisci qui i link ai TUIO file 3D (.glb). -->
+      <!-- Usa link diretti raw ai tuoi modelli (es. pizza.glb scansionata) -->
+      <a-asset-item id="model-1"
+        src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Avocado/glTF-Binary/Avocado.glb"></a-asset-item>
+      <a-asset-item id="model-2"
+        src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/DamagedHelmet/glTF-Binary/DamagedHelmet.glb"></a-asset-item>
+    </a-assets>
+
+    <!-- Marker Hiro. Cerca online "Hiro Marker" e stampalo/mettilo su un altro schermo. Quando la telecamera lo rileva, posiziona l'oggetto lì sopra. -->
+    <a-marker preset="hiro">
+      <!-- Entità centrale: questo è il piatto 3D che apparirà. -->
+      <!-- Nota: rotation="-90 0 0" è necessaria affinché il 3D sia adagiato "sdraiato" sul tavolo e non in piedi controvoglia -->
+      <a-entity id="active-model" gltf-model="#model-1" scale="8 8 8" position="0 0 0" rotation="-90 0 0">
+      </a-entity>
+    </a-marker>
+
+    <!-- L'occhio virtuale coincidente con quello fisico del telefono -->
+    <a-entity camera></a-entity>
+  </a-scene>
+
+  <script>
+    // Configura i piatti. Dovrai cambiare model.id per abbinare quelli nel tuo tag <a-assets>
+    const DISHES = [
+      {
+        id: "model-1",
+        name: "Avocado 3D",
+        scale: "10 10 10", // Aggiusta questa scala per rendere il piatto grande o piccolo
+        img: "https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?w=150&q=80"
+      },
+      {
+        id: "model-2",
+        name: "Elmetto",
+        scale: "1 1 1",
+        img: "https://images.unsplash.com/photo-1557804506-669a67965ba0?w=150&q=80"
+      }
+    ];
+
+    const chipsContainer = document.getElementById('chips');
+    const activeModel = document.getElementById('active-model');
+    const preloader = document.getElementById('preloader');
+
+    // Nascondi preloader dopo pochi secondi, giusto il tempo che la webcam parta
+    setTimeout(() => { preloader.style.opacity = '0'; }, 3000);
+
+    // Funzione scambia piatto nel marker
+    function selectDish(dish, chipEl) {
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      chipEl.classList.add('active');
+
+      // Imposta il Modello .glb al Marker tracciato
+      activeModel.setAttribute('gltf-model', '#' + dish.id);
+      activeModel.setAttribute('scale', dish.scale);
+    }
+
+    // Generatore pulsanti UI
+    DISHES.forEach((dish, index) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = `
+        <img src="${dish.img}" class="chip-img" alt="${dish.name}">
+        <span class="chip-name">${dish.name.split(' ')[0]}</span>
+      `;
+
+      chip.onclick = () => selectDish(dish, chip);
+      chipsContainer.appendChild(chip);
+
+      if (index === 0) selectDish(dish, chip);
+    });
+  </script>
+</body>
+
+</html>
